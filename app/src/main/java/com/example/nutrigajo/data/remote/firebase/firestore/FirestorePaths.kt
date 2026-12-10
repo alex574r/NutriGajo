@@ -37,6 +37,8 @@ object FirestorePaths {
     const val CODIGOS_VINCULACION = "codigosVinculacion"
     const val VERIFICACIONES = "verificaciones"
     const val EJERCICIOS = "ejercicios"
+    const val EJERCICIO_ACTIVIDAD = "ejercicioActividad"
+    const val EJERCICIO_STATS = "ejercicioStats"
     const val PLATILLOS = "platillos"
     const val CEDULAS = "cedulas"
     const val DIRECTORIO = "directorio"

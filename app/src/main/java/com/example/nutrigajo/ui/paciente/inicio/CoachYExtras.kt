@@ -1,7 +1,16 @@
 package com.example.nutrigajo.ui.paciente.inicio
 
+import com.example.nutrigajo.ui.shared.ejercicios.ActividadEjerciciosViewModel
+import com.example.nutrigajo.ui.shared.ejercicios.CatalogoViewModel
 import com.example.nutrigajo.ui.shared.ejercicios.FilaEjercicio
 import com.example.nutrigajo.ui.shared.ejercicios.EjerciciosEstado
+import com.example.nutrigajo.domain.model.EstadisticasEjercicio
+import com.example.nutrigajo.domain.model.claveActividad
+import com.example.nutrigajo.domain.model.filasDeInicio
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.nutrigajo.ui.components.Esqueleto
 import androidx.compose.runtime.getValue
 import androidx.annotation.DrawableRes
@@ -116,21 +125,47 @@ fun TarjetaCoach(
     }
 }
 
-// «Más ejercicios extra»: los más recientes del banco global (los que publican los entrenadores verificados) en filas compactas;
-// tocar uno abre su detalle y «Ver todas», el banco completo. Mientras cargan se ven esqueletos; sin ejercicios o sin red queda la
-// entrada de siempre, para no perder el acceso.
+// «Más ejercicios extra»: tres filas como en el diseño (foto, nombre, ⭐ calificación, ♥ guardados y 👁 vistas): primero los más recientes del
+// banco de los entrenadores y, para completar, los más guardados del catálogo en la nube (o sus primeros mientras nadie guarda). Tocar uno
+// abre su detalle y «Ver todas», el banco completo. Mientras cargan se ven esqueletos; sin nada o sin red queda la entrada de siempre, para
+// no perder el acceso.
 @Composable
-fun BancoEjercicios(estado: EjerciciosEstado, onAbrir: (String?) -> Unit, modifier: Modifier = Modifier) {
-    val recientes = estado.items.take(RECIENTES)
+fun BancoEjercicios(
+    estado: EjerciciosEstado,
+    onAbrir: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    // las mismas instancias que usa el inicio (misma clave); se leen aquí para que cada contador que llega no recomponga el inicio entero
+    catalogoVm: CatalogoViewModel = viewModel(key = "inicio-catalogo"),
+    actividadVm: ActividadEjerciciosViewModel = viewModel(key = "actividad-ejercicios"),
+) {
+    val catalogo by catalogoVm.estado.collectAsState()
+    val actividad by actividadVm.estado.collectAsState()
+    LaunchedEffect(Unit) {
+        catalogoVm.cargarIndice()
+        actividadVm.cargarActividad()
+        actividadVm.cargarDestacados()
+    }
+    val filas = remember(estado.items, catalogo.indice, actividad.masGuardados) { filasDeInicio(estado.items, catalogo.indice, actividad.masGuardados, FILAS) }
+    LaunchedEffect(filas) { actividadVm.pedirContadores(filas.map { it.claveActividad() }) }
     Column(modifier) {
-        EncabezadoSeccion(stringResource(R.string.inicio_extra), verTodas = recientes.isNotEmpty(), onVerTodas = { onAbrir(null) })
+        EncabezadoSeccion(stringResource(R.string.inicio_extra), verTodas = filas.isNotEmpty(), onVerTodas = { onAbrir(null) })
         Spacer(Modifier.height(12.dp))
         when {
-            recientes.isNotEmpty() -> Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                recientes.forEach { FilaEjercicio(it, onClick = { onAbrir(it.id) }) }
+            // con los de entrenadores aún en camino no se pintan las del catálogo: llegarían y las moverían
+            filas.isNotEmpty() && !estado.cargando -> Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                filas.forEach { ejercicio ->
+                    val clave = ejercicio.claveActividad()
+                    FilaEjercicio(
+                        ejercicio = ejercicio,
+                        onClick = { onAbrir(ejercicio.id) },
+                        estadisticas = actividad.estadisticas[clave] ?: EstadisticasEjercicio(),
+                        guardado = actividad.actividad[clave]?.guardado == true,
+                        onGuardar = { actividadVm.alternarGuardado(ejercicio) },
+                    )
+                }
             }
-            estado.cargando -> Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                repeat(3) { Esqueleto(Modifier.fillMaxWidth().height(107.dp), RoundedCornerShape(34.dp)) }
+            estado.cargando || catalogo.cargando -> Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                repeat(FILAS) { Esqueleto(Modifier.fillMaxWidth().height(107.dp), RoundedCornerShape(34.dp)) }
             }
             else -> FilaAjuste(
                 icono = R.drawable.ic_corredor,
@@ -143,4 +178,4 @@ fun BancoEjercicios(estado: EjerciciosEstado, onAbrir: (String?) -> Unit, modifi
     }
 }
 
-private const val RECIENTES = 3
+private const val FILAS = 3

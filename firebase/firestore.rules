@@ -329,6 +329,76 @@ service cloud.firestore {
         && resource.data.estado in ['BORRADOR', 'RECHAZADO', 'RETIRADO'];
     }
 
+    // Actividad de cada persona con un ejercicio (usuarios/{uid}/ejercicioActividad/{clave}: si ya lo vio, si lo guardó con el corazón y su
+    // calificación de 1 a 5, 0 es sin calificar) y contadores públicos de cada ejercicio (ejercicioStats/{clave}). La clave es «b_{id}» para
+    // uno del banco de los entrenadores y «c_{id}» para uno del catálogo. Cada cambio de actividad se escribe en el mismo lote que los
+    // contadores y las reglas piden que estos cambien justo lo que cambió la actividad: una vista, un corazón y una calificación por
+    // persona. Una vista no se quita y la actividad no se borra (borrarla y volver a verlo inflaría la cuenta); al eliminar la cuenta
+    // la borra el Worker.
+    function claveEjercicioValida(clave) {
+      return clave.matches('[bc]_[A-Za-z0-9]{1,40}');
+    }
+    function actividadEjercicioRef(uid, clave) {
+      return /databases/$(database)/documents/usuarios/$(uid)/ejercicioActividad/$(clave);
+    }
+    function aEntero(b) {
+      return b ? 1 : 0;
+    }
+    function contador(d, campo) {
+      return d.get(campo, 0);
+    }
+    function actividadEjercicioAntes(uid, clave) {
+      return exists(actividadEjercicioRef(uid, clave))
+        ? get(actividadEjercicioRef(uid, clave)).data
+        : {'vista': false, 'guardado': false, 'calificacion': 0};
+    }
+    // los contadores que se escriben cambian justo lo que cambió la actividad de quien escribe (en el mismo lote)
+    function contadoresCoinciden(clave) {
+      let antes = actividadEjercicioAntes(request.auth.uid, clave);
+      let despues = getAfter(actividadEjercicioRef(request.auth.uid, clave)).data;
+      let previos = resource == null ? {} : resource.data;
+      let nuevos = request.resource.data;
+      return contador(nuevos, 'vistas') - contador(previos, 'vistas') == aEntero(despues.vista) - aEntero(antes.vista)
+        && contador(nuevos, 'guardados') - contador(previos, 'guardados') == aEntero(despues.guardado) - aEntero(antes.guardado)
+        && contador(nuevos, 'calificaciones') - contador(previos, 'calificaciones') == aEntero(despues.calificacion > 0) - aEntero(antes.calificacion > 0)
+        && contador(nuevos, 'calificacionSuma') - contador(previos, 'calificacionSuma') == despues.calificacion - antes.calificacion;
+    }
+
+    match /ejercicioStats/{clave} {
+      allow read: if request.auth != null;
+
+      allow create, update: if request.auth != null
+        && claveEjercicioValida(clave)
+        && request.resource.data.keys().hasOnly(['vistas', 'guardados', 'calificacionSuma', 'calificaciones'])
+        && request.resource.data.get('vistas', 0) is int
+        && request.resource.data.get('guardados', 0) is int
+        && request.resource.data.get('calificacionSuma', 0) is int
+        && request.resource.data.get('calificaciones', 0) is int
+        && contador(request.resource.data, 'vistas') >= 0
+        && contador(request.resource.data, 'guardados') >= 0
+        && contador(request.resource.data, 'calificaciones') >= 0
+        && contador(request.resource.data, 'calificacionSuma') >= contador(request.resource.data, 'calificaciones')
+        && contador(request.resource.data, 'calificacionSuma') <= 5 * contador(request.resource.data, 'calificaciones')
+        && contadoresCoinciden(clave);
+    }
+
+    match /usuarios/{uid}/ejercicioActividad/{clave} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && claveEjercicioValida(clave)
+        && request.resource.data.keys().hasOnly(['vista', 'guardado', 'calificacion'])
+        && request.resource.data.keys().hasAll(['vista', 'guardado', 'calificacion'])
+        && request.resource.data.vista is bool
+        && request.resource.data.guardado is bool
+        && request.resource.data.calificacion is int
+        && request.resource.data.calificacion >= 0
+        && request.resource.data.calificacion <= 5
+        && (resource == null || !resource.data.vista || request.resource.data.vista)
+        && existsAfter(/databases/$(database)/documents/ejercicioStats/$(clave));
+    }
+
     // Banco global de platillos, con las mismas reglas que el de ejercicios pero con dos tipos de autor: lo publicado lo ve cualquier
     // sesión; un borrador, uno en revisión o uno rechazado, solo su autor y el ADMIN. Solo un nutriólogo o un entrenador verificado crea
     // y edita lo suyo (mientras sea borrador o lo hayan rechazado), y no puede firmar con el rol del otro. Solo el ADMIN publica, rechaza

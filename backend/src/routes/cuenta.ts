@@ -69,7 +69,7 @@ const PASOS: Record<Paso, (c: Contexto) => Promise<void>> = {
     for (const { ruta } of await consultar(c.env, c.token, "comentarios", "usuarioId", c.uid)) await borrar(c.env, c.token, ruta);
   },
   subcolecciones: async (c) => {
-    for (const nombre of ["entrenamientos", "carreras", "modoCarrera", "banco"]) await borrarColeccion(c.env, c.token, `usuarios/${c.uid}/${nombre}`);
+    for (const nombre of ["entrenamientos", "carreras", "modoCarrera", "banco", "ejercicioActividad"]) await borrarColeccion(c.env, c.token, `usuarios/${c.uid}/${nombre}`);
   },
   "r2-perfil": async (c) => {
     await c.env.FOTOS.delete([`avatares/${c.uid}`, `portadas/${c.uid}`]);

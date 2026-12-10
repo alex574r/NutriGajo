@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -164,6 +165,8 @@ fun InicioPacienteScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { relojVm.cargar() }
     // lo que la app anotó (Modo carrera y rutinas), que junto con el del reloj da las calorías gastadas
     val caloriasApp by caloriasVm.estado.collectAsState()
+    // dónde quedó el inicio: vive aquí y no en `InicioPaciente`, que sale de la pantalla al abrir cualquier opción y volvería arriba
+    val lista = rememberLazyListState()
     var enMapa by rememberSaveable { mutableStateOf(false) }
     var enExpediente by rememberSaveable { mutableStateOf(false) }
     var enPerfil by rememberSaveable { mutableStateOf(false) }
@@ -576,6 +579,7 @@ fun InicioPacienteScreen(
                 InicioPaciente(
                     perfil,
                     vinculo,
+                    lista = lista,
                     onExpediente = { enExpediente = true },
                     onPerfil = { enPerfil = true },
                     transicion = transicion,
@@ -673,6 +677,7 @@ fun InicioPacienteScreen(
 private fun InicioPaciente(
     perfil: Perfil,
     vinculo: Vinculo,
+    lista: LazyListState,
     onExpediente: () -> Unit,
     onPerfil: () -> Unit,
     transicion: TransicionPerfil,
@@ -730,7 +735,6 @@ private fun InicioPaciente(
     val incompleto by remember(expediente) { derivedStateOf { !expediente.value.expediente.completo } }
     LaunchedEffect(vinculo.pacienteId) { expedienteVm.cargar(vinculo.pacienteId) }
 
-    val lista = rememberLazyListState()
     val densidad = LocalDensity.current
     // ponytail: umbral fijo; con la cabecera ya fuera de la pantalla los íconos de la barra vuelven a ser oscuros
     val sobreFoto by remember {

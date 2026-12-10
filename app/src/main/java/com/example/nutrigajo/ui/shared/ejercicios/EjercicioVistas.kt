@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import com.example.nutrigajo.R
 import com.example.nutrigajo.data.repository.EjerciciosRepository
 import com.example.nutrigajo.domain.model.Ejercicio
+import com.example.nutrigajo.domain.model.EstadisticasEjercicio
 import com.example.nutrigajo.domain.model.EquipoEjercicio
 import com.example.nutrigajo.domain.model.EstadoEjercicio
 import com.example.nutrigajo.domain.model.NivelEjercicio
@@ -366,10 +367,19 @@ fun TarjetaEjercicio(
     }
 }
 
-// La fila compacta de «Más ejercicios extra» del inicio: foto a la izquierda, nombre, zona y tipo, la duración y las calorías, y la
-// flecha naranja. La tarjeta grande de arriba es la de Explorar.
+// La fila compacta de «Más ejercicios extra» del inicio: foto a la izquierda, nombre, zona y tipo, y la flecha naranja. Con `estadisticas` (las
+// listas del paciente) la última línea es la del diseño: ⭐ calificación, ♥ guardados (con `onGuardar` se toca para guardar) y 👁 vistas; sin
+// ellas, la duración y las calorías. La tarjeta grande de arriba es la de Explorar.
 @Composable
-fun FilaEjercicio(ejercicio: Ejercicio, onClick: () -> Unit, modifier: Modifier = Modifier, nuevo: Boolean = false) {
+fun FilaEjercicio(
+    ejercicio: Ejercicio,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    nuevo: Boolean = false,
+    estadisticas: EstadisticasEjercicio? = null,
+    guardado: Boolean = false,
+    onGuardar: (() -> Unit)? = null,
+) {
     val colores = MaterialTheme.colorScheme
     val forma = RoundedCornerShape(34.dp)
     Row(
@@ -415,9 +425,13 @@ fun FilaEjercicio(ejercicio: Ejercicio, onClick: () -> Unit, modifier: Modifier 
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DatoFila(R.drawable.ic_reloj, stringResource(R.string.ejercicio_minutos, ejercicio.duracionMin))
-                if (ejercicio.kcal > 0) DatoFila(R.drawable.ic_llama, stringResource(R.string.ejercicio_calorias, ejercicio.kcal))
+            if (estadisticas != null) {
+                EstadisticasFila(estadisticas, guardado, onGuardar)
+            } else {
+                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DatoFila(R.drawable.ic_reloj, stringResource(R.string.ejercicio_minutos, ejercicio.duracionMin))
+                    if (ejercicio.kcal > 0) DatoFila(R.drawable.ic_llama, stringResource(R.string.ejercicio_calorias, ejercicio.kcal))
+                }
             }
         }
         Icon(painterResource(R.drawable.ic_flecha), contentDescription = null, modifier = Modifier.size(22.dp), tint = colores.primary)
@@ -425,7 +439,7 @@ fun FilaEjercicio(ejercicio: Ejercicio, onClick: () -> Unit, modifier: Modifier 
 }
 
 @Composable
-private fun DatoFila(@DrawableRes icono: Int, texto: String) {
+internal fun DatoFila(@DrawableRes icono: Int, texto: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(painterResource(icono), contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
         Text(texto, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -459,6 +473,8 @@ fun DetalleEjercicio(
     aviso: String? = null,
     onEmpezar: ((paso: Int) -> Unit)? = null,
     acciones: (@Composable ColumnScope.() -> Unit)? = null,
+    // el corazón, las vistas y la calificación (el paciente); null en lo que ven el entrenador y el ADMIN
+    social: SocialEjercicio? = null,
 ) {
     val colores = MaterialTheme.colorScheme
     BackHandler(onBack = onVolver)
@@ -466,7 +482,7 @@ fun DetalleEjercicio(
     val barraAbajo = onEmpezar != null || acciones != null
     Box(modifier.fillMaxSize().background(colores.background)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            CabeceraOscura(alto = 320.dp, foto = { MediaEjercicio(ejercicio, Modifier.matchParentSize(), RectangleShape) }) {
+            CabeceraOscura(alto = 320.dp, foto = { MediaEjercicio(ejercicio, Modifier.matchParentSize(), RectangleShape, ampliarAbajo = true) }) {
                 Etiqueta(stringResource(ejercicio.zona.titulo()).uppercase())
                 Text(
                     text = ejercicio.titulo,
@@ -503,6 +519,7 @@ fun DetalleEjercicio(
                     Dato(stringResource(ejercicio.tipo.titulo()))
                     Dato(stringResource(ejercicio.equipo.titulo()))
                 }
+                social?.let { SeccionSocial(it) }
                 ejercicio.motivoRechazo?.let {
                     Text(stringResource(R.string.ejercicio_motivo_rechazo, it), style = MaterialTheme.typography.bodyMedium, color = colores.error)
                 }
@@ -551,6 +568,7 @@ fun DetalleEjercicio(
             }
         }
         BotonVolverCristal(onVolver, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp))
+        social?.let { BotonCorazonCristal(it.actividad.guardado, it.onGuardar, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)) }
         if (barraAbajo) {
             Column(
                 modifier = Modifier

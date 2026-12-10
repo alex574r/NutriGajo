@@ -69,6 +69,8 @@ fun ReproductorBucle(
     forma: Shape = RoundedCornerShape(24.dp),
     // true muestra el clip entero (con franjas si no coincide la proporción); false lo recorta para llenar el espacio
     ajustar: Boolean = false,
+    // la etiqueta «toca para pausar» de abajo a la derecha; el detalle la quita porque su hoja la cubre y solo asomaría una tira
+    pista: Boolean = true,
     pausa: @Composable () -> Unit,
 ) {
     val contexto = LocalContext.current
@@ -114,7 +116,7 @@ fun ReproductorBucle(
             modifier = Modifier.fillMaxSize(),
         )
         if (!reproduciendo) Box(Modifier.fillMaxSize()) { pausa() }
-        Row(
+        if (pista) Row(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(12.dp)
@@ -136,7 +138,13 @@ fun ReproductorBucle(
 // La ilustración de un ejercicio: su clip animado si lo tiene y ya se bajó; mientras baja, o si no se pudo bajar (sin red, sin clip en el
 // Worker), su foto de siempre. Sin clip es exactamente `FotoEjercicio`.
 @Composable
-fun MediaEjercicio(ejercicio: Ejercicio, modifier: Modifier = Modifier, forma: Shape = RoundedCornerShape(24.dp)) {
+fun MediaEjercicio(
+    ejercicio: Ejercicio,
+    modifier: Modifier = Modifier,
+    forma: Shape = RoundedCornerShape(24.dp),
+    // el botón de ampliar va abajo a la derecha, encima de la hoja que cubre el pie de la cabecera del detalle (que deja arriba el corazón)
+    ampliarAbajo: Boolean = false,
+) {
     val delCatalogo = ejercicio.fuente == FuenteEjercicio.CATALOGO
     // los del catálogo no llevan versión: todos tienen clip, y se pide por su id
     if (ejercicio.clipVersion == null && !delCatalogo) {
@@ -159,13 +167,13 @@ fun MediaEjercicio(ejercicio: Ejercicio, modifier: Modifier = Modifier, forma: S
     Box(modifier) {
         // este reproductor no se destruye al abrir el visor (el visor lleva el suyo y lo cubre): recrearlo al cerrar dejaba su superficie en
         // negro, porque Android ya había reciclado la anterior
-        ReproductorBucle(fuente, Modifier.fillMaxSize(), forma, pausa = { FotoEjercicio(ejercicio, Modifier.fillMaxSize(), forma) })
-        // arriba a la derecha, bajo la barra de estado si el clip llega hasta ahí; abajo lo tapa la hoja en el detalle y la guía
+        ReproductorBucle(fuente, Modifier.fillMaxSize(), forma, pista = !ampliarAbajo, pausa = { FotoEjercicio(ejercicio, Modifier.fillMaxSize(), forma) })
+        // arriba a la derecha, bajo la barra de estado si el clip llega hasta ahí (en la guía la hoja tapa el pie); en el detalle, abajo
         BotonRedondo(
             icono = R.drawable.ic_ampliar,
             descripcion = stringResource(R.string.ejercicio_ampliar),
             onClick = { ampliado = true },
-            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
+            modifier = if (ampliarAbajo) Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 32.dp) else Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
         )
     }
     if (ampliado) VisorClip(fuente, ejercicio.titulo) { ampliado = false }

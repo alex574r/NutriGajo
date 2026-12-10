@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.em
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,11 +16,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -44,29 +49,40 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.nutrigajo.R
-import com.example.nutrigajo.domain.model.NivelEjercicio
-import com.example.nutrigajo.domain.model.TipoEjercicio
-import com.example.nutrigajo.domain.model.ZonaCuerpo
-import com.example.nutrigajo.domain.model.coincide
+import com.example.nutrigajo.domain.model.EstadisticasEjercicio
+import com.example.nutrigajo.domain.model.FiltrosEjercicio
+import com.example.nutrigajo.domain.model.FuenteEjercicio
+import com.example.nutrigajo.domain.model.OrdenEjercicio
+import com.example.nutrigajo.domain.model.aEjercicio
+import com.example.nutrigajo.domain.model.claveActividad
 import com.example.nutrigajo.domain.model.ejercicioAbierto
-import com.example.nutrigajo.domain.model.ejerciciosFiltrados
+import com.example.nutrigajo.domain.model.filtrar
+import com.example.nutrigajo.domain.model.hayVariedadDeNivel
+import com.example.nutrigajo.domain.model.ordenar
 import com.example.nutrigajo.ui.components.ANILLO_FOCO
 import com.example.nutrigajo.ui.components.ActualizarAlDeslizar
 import com.example.nutrigajo.ui.components.AlertaError
 import com.example.nutrigajo.ui.components.BarraEstadoClara
+import com.example.nutrigajo.ui.components.BotonPrimario
 import com.example.nutrigajo.ui.components.CampoTexto
 import com.example.nutrigajo.ui.components.Esqueleto
 import com.example.nutrigajo.ui.components.Etiqueta
+import com.example.nutrigajo.ui.shared.ejercicios.ActividadEjerciciosViewModel
+import com.example.nutrigajo.ui.shared.ejercicios.BotonFiltros
+import com.example.nutrigajo.ui.shared.ejercicios.BotonGuardados
 import com.example.nutrigajo.ui.shared.ejercicios.BotonVolverCristal
 import com.example.nutrigajo.ui.shared.ejercicios.CatalogoViewModel
 import com.example.nutrigajo.ui.shared.ejercicios.CabeceraOscura
 import com.example.nutrigajo.ui.shared.ejercicios.DetalleEjercicio
 import com.example.nutrigajo.ui.shared.ejercicios.EjerciciosViewModel
 import com.example.nutrigajo.ui.shared.ejercicios.FilaEjercicio
-import com.example.nutrigajo.ui.shared.ejercicios.GrupoOpciones
+import com.example.nutrigajo.ui.shared.ejercicios.FiltrosActivos
+import com.example.nutrigajo.ui.shared.ejercicios.FiltrosEjercicioSaver
 import com.example.nutrigajo.ui.shared.ejercicios.GuiaEjercicioScreen
+import com.example.nutrigajo.ui.shared.ejercicios.HojaFiltros
+import com.example.nutrigajo.ui.shared.ejercicios.MenuOrden
+import com.example.nutrigajo.ui.shared.ejercicios.SocialEjercicio
 import com.example.nutrigajo.ui.shared.ejercicios.montadaSobreLaCabecera
-import com.example.nutrigajo.ui.shared.ejercicios.titulo
 
 private val MARGEN = 16.dp
 private const val SEMANA_MS = 7L * 24 * 60 * 60 * 1000
@@ -84,18 +100,24 @@ fun ExplorarEjerciciosScreen(
     vm: EjerciciosViewModel = viewModel(key = "explorar-ejercicios"),
     // el catálogo en la nube: los miles de ejercicios que el nutriólogo ve en «Globales» y que no son de ningún entrenador
     catalogoVm: CatalogoViewModel = viewModel(key = "explorar-catalogo"),
+    // el corazón, las vistas y las calificaciones; el inicio comparte la instancia
+    actividadVm: ActividadEjerciciosViewModel = viewModel(key = "actividad-ejercicios"),
 ) {
     val colores = MaterialTheme.colorScheme
     val estado by vm.estado.collectAsState()
     val catalogo by catalogoVm.estado.collectAsState()
+    val actividad by actividadVm.estado.collectAsState()
     LaunchedEffect(Unit) {
         vm.cargarPublicados()
         catalogoVm.cargarIndice()
+        actividadVm.cargarActividad()
     }
     var busqueda by rememberSaveable { mutableStateOf("") }
-    var zona by rememberSaveable { mutableStateOf<ZonaCuerpo?>(null) }
-    var tipo by rememberSaveable { mutableStateOf<TipoEjercicio?>(null) }
-    var nivel by rememberSaveable { mutableStateOf<NivelEjercicio?>(null) }
+    var filtros by rememberSaveable(stateSaver = FiltrosEjercicioSaver) { mutableStateOf(FiltrosEjercicio()) }
+    var orden by rememberSaveable { mutableStateOf(OrdenEjercicio.RECIENTES) }
+    var hojaAbierta by rememberSaveable { mutableStateOf(false) }
+    // solo lo que se guardó con el corazón
+    var soloGuardados by rememberSaveable { mutableStateOf(false) }
     var abiertoId by rememberSaveable { mutableStateOf(abrirId) }
     // el paso en que se abrió la guía del ejercicio abierto; null es el detalle
     var guiaPaso by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -104,6 +126,12 @@ fun ExplorarEjerciciosScreen(
 
     val abierto = ejercicioAbierto(abiertoId, estado.items, catalogo.fichas, catalogo.indice)
     if (abierto != null) {
+        // abrirlo cuenta una vista (la primera vez de esta persona) y trae sus contadores
+        val claveAbierta = abierto.claveActividad()
+        LaunchedEffect(claveAbierta, actividad.cargada) {
+            actividadVm.pedirContadores(listOf(claveAbierta))
+            if (actividad.cargada) actividadVm.marcarVista(abierto)
+        }
         val paso = guiaPaso
         if (paso != null) {
             GuiaEjercicioScreen(ejercicio = abierto, inicio = paso, onSalir = { guiaPaso = null })
@@ -114,6 +142,13 @@ fun ExplorarEjerciciosScreen(
                 aviso = stringResource(R.string.explorar_aviso),
                 // sin pasos (la ficha del catálogo aún baja) no hay guía que empezar
                 onEmpezar = if (abierto.pasos.isNotEmpty()) ({ guiaPaso = it }) else null,
+                social = SocialEjercicio(
+                    estadisticas = actividad.contadoresDe(abierto),
+                    actividad = actividad.de(abierto),
+                    onGuardar = { actividadVm.alternarGuardado(abierto) },
+                    onCalificar = { actividadVm.calificar(abierto, it) },
+                    error = actividad.error,
+                ),
             )
         }
         return
@@ -121,10 +156,15 @@ fun ExplorarEjerciciosScreen(
     BackHandler(onBack = onVolver)
     BarraEstadoClara()
 
-    val visibles = estado.items.filter { it.coincide(busqueda, zona, tipo, nivel) }
-    // debajo de los de entrenadores, el catálogo con los mismos filtros; la lista es perezosa y solo baja la foto de las filas que se ven
-    val delCatalogo = remember(catalogo.indice, busqueda, zona, tipo, nivel) { catalogo.indice.ejerciciosFiltrados(busqueda, zona, tipo, nivel) }
-    val total = estado.items.size + catalogo.indice.size
+    // los de entrenadores y el catálogo en una sola lista (la lista es perezosa y solo baja la foto de las filas que se ven)
+    val todos = remember(estado.items, catalogo.indice) { estado.items + catalogo.indice.map { it.aEjercicio() } }
+    // con el corazón puesto, solo lo guardado; la búsqueda y los filtros trabajan sobre eso
+    val guardados = actividad.guardados
+    val base = remember(todos, soloGuardados, guardados) { if (soloGuardados) todos.filter { it.claveActividad() in guardados } else todos }
+    val resultados = remember(base, busqueda, filtros, orden) { base.filtrar(busqueda, filtros).ordenar(orden) }
+    // el catálogo no trae niveles: «Nivel» solo se ofrece cuando hay ejercicios de más de uno
+    val hayNiveles = remember(base) { base.hayVariedadDeNivel() }
+    val total = todos.size
     val ahora = remember { System.currentTimeMillis() }
     Box(Modifier.fillMaxSize().background(colores.background)) {
         ActualizarAlDeslizar(
@@ -164,7 +204,7 @@ fun ExplorarEjerciciosScreen(
                         )
                     }
                 }
-                // la hoja blanca: se monta sobre la cabecera y lleva el título de la lista, la búsqueda y los filtros
+                // la hoja blanca: se monta sobre la cabecera y lleva el título con el conteo, la búsqueda con el botón de filtros y los filtros puestos
                 item {
                     Column(
                         modifier = Modifier
@@ -172,58 +212,111 @@ fun ExplorarEjerciciosScreen(
                             .fillMaxWidth()
                             .background(colores.background, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                             .padding(start = MARGEN - ANILLO_FOCO, end = MARGEN - ANILLO_FOCO, top = 22.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = ANILLO_FOCO), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = stringResource(R.string.explorar_todos_ejercicios),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = colores.onBackground,
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(
+                                        when {
+                                            soloGuardados -> R.string.explorar_guardados
+                                            busqueda.isBlank() && filtros.activos == 0 -> R.string.explorar_todos_ejercicios
+                                            else -> R.string.explorar_resultados
+                                        },
+                                    ),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = colores.onBackground,
+                                )
+                                Text(
+                                    text = pluralStringResource(R.plurals.explorar_n_ejercicios, resultados.size, resultados.size),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colores.onSurfaceVariant,
+                                )
+                            }
+                            // con ejercicios de entrenadores el orden importa (lo nuevo arriba o de la A a la Z); solo con el catálogo ya viene por nombre
+                            if (estado.items.isNotEmpty()) MenuOrden(orden, { orden = it })
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+                            CampoTexto(
+                                etiqueta = stringResource(R.string.explorar_buscar),
+                                valor = busqueda,
+                                onValorChange = { busqueda = it.take(40) },
+                                icono = R.drawable.ic_buscar,
+                                modifier = Modifier.weight(1f),
+                                teclado = KeyboardOptions(imeAction = ImeAction.Search),
+                                extremo = if (busqueda.isNotEmpty()) {
+                                    {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_cerrar),
+                                            contentDescription = stringResource(R.string.explorar_borrar_busqueda),
+                                            modifier = Modifier.clip(CircleShape).clickable { busqueda = "" }.padding(10.dp).size(20.dp),
+                                            tint = colores.onSurfaceVariant,
+                                        )
+                                    }
+                                } else null,
                             )
-                            Spacer(Modifier.weight(1f))
-                            Text(stringResource(R.string.explorar_orden), style = MaterialTheme.typography.bodySmall, color = colores.onSurfaceVariant)
+                            // el campo deja ANILLO_FOCO de aire por su anillo de foco: los botones se alinean con su borde visible
+                            BotonGuardados(soloGuardados, { soloGuardados = it }, Modifier.padding(bottom = ANILLO_FOCO))
+                            BotonFiltros(filtros.activos, { hojaAbierta = true }, Modifier.padding(bottom = ANILLO_FOCO, end = ANILLO_FOCO))
                         }
-                        CampoTexto(
-                            etiqueta = stringResource(R.string.explorar_buscar),
-                            valor = busqueda,
-                            onValorChange = { busqueda = it.take(40) },
-                            icono = R.drawable.ic_buscar,
-                            modifier = Modifier.fillMaxWidth(),
-                            teclado = KeyboardOptions(imeAction = ImeAction.Search),
-                        )
-                        Column(Modifier.padding(horizontal = ANILLO_FOCO), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GrupoOpciones(null, ZonaCuerpo.entries, zona, ZonaCuerpo::titulo, { zona = it }, conTodos = true)
-                            GrupoOpciones(null, TipoEjercicio.entries, tipo, TipoEjercicio::titulo, { tipo = it }, conTodos = true)
-                            GrupoOpciones(null, NivelEjercicio.entries, nivel, NivelEjercicio::titulo, { nivel = it }, conTodos = true)
-                        }
+                        FiltrosActivos(filtros, { filtros = it }, Modifier.padding(horizontal = ANILLO_FOCO))
                     }
                 }
                 estado.error?.let { item { AlertaError(stringResource(it), Modifier.padding(horizontal = MARGEN)) } }
+                actividad.error?.let { item { AlertaError(stringResource(it), Modifier.padding(horizontal = MARGEN)) } }
                 when {
-                    (estado.cargando && estado.items.isEmpty()) || (catalogo.cargando && visibles.isEmpty() && delCatalogo.isEmpty()) -> items(4) {
+                    resultados.isEmpty() && (estado.cargando || catalogo.cargando) -> items(4) {
                         Esqueleto(Modifier.fillMaxWidth().padding(horizontal = MARGEN).height(107.dp), RoundedCornerShape(34.dp))
                     }
-                    visibles.isEmpty() && delCatalogo.isEmpty() -> item {
-                        Text(
-                            text = stringResource(if (total == 0) R.string.explorar_sin_publicados else R.string.explorar_vacio),
+                    resultados.isEmpty() -> item {
+                        Column(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = MARGEN * 2, vertical = 24.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colores.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    when {
+                                        total == 0 -> R.string.explorar_sin_publicados
+                                        soloGuardados && guardados.isEmpty() -> R.string.explorar_sin_guardados
+                                        filtros.activos > 0 -> R.string.explorar_vacio_filtros
+                                        else -> R.string.explorar_vacio
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colores.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                            // sin nada que limpiar (o sin ejercicios en absoluto) no hay a dónde volver
+                            if (total > 0) {
+                                BotonPrimario(
+                                    texto = stringResource(R.string.explorar_ver_todos),
+                                    onClick = {
+                                        busqueda = ""
+                                        filtros = FiltrosEjercicio()
+                                        soloGuardados = false
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
                     }
                     else -> {
-                        // las ids de entrenadores (Firestore) y las del catálogo (cuatro o cinco dígitos) no se mezclan: cada lista lleva su prefijo
-                        items(visibles, key = { "banco-${it.id}" }) { ejercicio ->
+                        // las ids de entrenadores (Firestore) y las del catálogo (cuatro o cinco dígitos) no se mezclan: la fuente va en la llave
+                        items(resultados, key = { "${it.fuente}-${it.id}" }) { ejercicio ->
+                            val clave = ejercicio.claveActividad()
+                            // la fila que entra a la vista pide sus contadores (las peticiones de un instante se juntan en una)
+                            LaunchedEffect(clave) { actividadVm.pedirContadores(listOf(clave)) }
                             FilaEjercicio(
                                 ejercicio = ejercicio,
                                 onClick = { abiertoId = ejercicio.id },
-                                modifier = Modifier.padding(horizontal = MARGEN).animateItem(),
+                                estadisticas = actividad.estadisticas[clave] ?: EstadisticasEjercicio(),
+                                guardado = actividad.actividad[clave]?.guardado == true,
+                                onGuardar = { actividadVm.alternarGuardado(ejercicio) },
+                                // las filas del catálogo son miles: solo las de entrenadores se acomodan con resorte
+                                modifier = Modifier.padding(horizontal = MARGEN).then(if (ejercicio.fuente == FuenteEjercicio.BANCO) Modifier.animateItem() else Modifier),
                                 nuevo = ejercicio.publicadoEn?.let { ahora - it < SEMANA_MS } == true,
                             )
-                        }
-                        items(delCatalogo, key = { "catalogo-${it.id}" }) { ejercicio ->
-                            FilaEjercicio(ejercicio = ejercicio, onClick = { abiertoId = ejercicio.id }, modifier = Modifier.padding(horizontal = MARGEN))
                         }
                     }
                 }
@@ -238,5 +331,16 @@ fun ExplorarEjerciciosScreen(
             }
         }
         BotonVolverCristal(onVolver, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp))
+    }
+    if (hojaAbierta) {
+        HojaFiltros(
+            todos = base,
+            busqueda = busqueda,
+            filtros = filtros,
+            mostrarNivel = hayNiveles,
+            resultados = resultados.size,
+            onCambio = { filtros = it },
+            onCerrar = { hojaAbierta = false },
+        )
     }
 }
