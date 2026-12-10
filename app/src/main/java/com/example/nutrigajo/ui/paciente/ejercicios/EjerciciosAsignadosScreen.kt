@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -72,6 +73,8 @@ fun EjerciciosAsignadosScreen(
     var abiertoId by rememberSaveable { mutableStateOf<String?>(null) }
     // el paso en que se abrió la guía del ejercicio abierto; null es el detalle
     var guiaPaso by rememberSaveable { mutableStateOf<Int?>(null) }
+    // dónde quedó la lista: antes del `return` del detalle (que la saca de la composición) para que al volver siga donde estaba
+    val lista = rememberLazyListState()
 
     val abierto = banco.firstOrNull { it.id == abiertoId } ?: catalogo[abiertoId]
     if (abierto != null) {
@@ -88,6 +91,7 @@ fun EjerciciosAsignadosScreen(
         BarraSuperior(titulo = stringResource(R.string.asignados_titulo), onVolver = onVolver)
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
+            state = lista,
             contentPadding = PaddingValues(start = MARGEN, end = MARGEN, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {

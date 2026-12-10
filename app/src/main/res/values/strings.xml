@@ -692,10 +692,15 @@
     <string name="acerca_notas_titulo">Notas de versión</string>
     <string name="acerca_notas_version">Versión %1$s</string>
     <string name="acerca_notas_instalada">Instalada</string>
+    <string name="notas_fecha_1_7">Publicada el 9 dic 2026</string>
     <string name="notas_fecha_1_6">Publicada el 9 dic 2026</string>
     <string name="notas_fecha_1_5">Publicada el 12 nov 2026</string>
     <string name="notas_fecha_1_4">Publicada el 9 nov 2026</string>
     <string name="notas_fecha_1_3">Publicada el 8 nov 2026</string>
+    <string-array name="notas_1_7">
+        <item>Al abrir un ejercicio y volver, la lista se queda en el último que viste en lugar de empezar de nuevo, tanto en la lista de ejercicios como en tus ejercicios asignados</item>
+        <item>El texto «Sin calificar» del detalle de un ejercicio ya no se corta</item>
+    </string-array>
     <string-array name="notas_1_6">
         <item>Filtros en los ejercicios: un botón «Filtros» con zona, equipo y tipo, los filtros puestos a la vista y cuántos ejercicios quedan, y lo mismo en el selector de tu nutriólogo</item>
         <item>Guarda tus ejercicios con el corazón, mira cuántas veces se han visto y califícalos de 1 a 5 estrellas</item>
@@ -1525,7 +1530,7 @@
     <string name="ejercicio_quitar_guardado">Quitar de guardados</string>
     <string name="ejercicio_calificar">Califica este ejercicio</string>
     <string name="ejercicio_tu_calificacion">Tu calificación: %1$d de %2$d</string>
-    <string name="ejercicio_sin_calificar">Sin calificaciones</string>
+    <string name="ejercicio_sin_calificar">Sin calificar</string>
     <string name="ejercicio_stat_guardados">Guardados</string>
     <string name="ejercicio_stat_vistas">Vistas</string>
     <plurals name="ejercicio_n_calificaciones">

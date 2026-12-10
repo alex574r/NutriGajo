@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -121,6 +122,8 @@ fun ExplorarEjerciciosScreen(
     var abiertoId by rememberSaveable { mutableStateOf(abrirId) }
     // el paso en que se abrió la guía del ejercicio abierto; null es el detalle
     var guiaPaso by rememberSaveable { mutableStateOf<Int?>(null) }
+    // dónde quedó la lista: se declara antes del `return` del detalle (que la saca de la composición) para que al volver siga en el último ejercicio visto
+    val lista = rememberLazyListState()
     // los pasos de un ejercicio del catálogo vienen en su ficha, que se baja al abrirlo (una id de entrenador no es del catálogo y no hace nada)
     LaunchedEffect(abiertoId) { abiertoId?.let { catalogoVm.cargarFichas(listOf(it)) } }
 
@@ -178,6 +181,7 @@ fun ExplorarEjerciciosScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
+                state = lista,
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
